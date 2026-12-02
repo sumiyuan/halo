@@ -8,8 +8,14 @@ import pytest
 from datasets import Dataset
 
 from halo.configs.grpo_online import OnlineGRPOScriptArguments
-from halo.data.pipeline.coordinated_map import coordinated_map_and_filter
-from halo.data.pipeline.rejected_rows import blank_conversation, build_rejection_row, is_valid_example
+from halo.data.pipeline.coordinated_map import coordinated_filter_rejected_rows, coordinated_map_and_filter
+from halo.data.pipeline.rejected_rows import (
+    blank_conversation,
+    build_rejection_row,
+    has_token_id_rows,
+    is_valid_example,
+    valid_example_mask,
+)
 from halo.data.pipeline.text_rows import build_chat_row_processor
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import tokenize_dataset, tokenize_vlm_dataset
@@ -318,6 +324,44 @@ def test_tokenize_vlm_dataset_survives_all_rejected_writer_batch():
         assert row["pixel_values"] is None  # text-only rows keep nullable vision columns
     # The pinned schema decides the Arrow types; batch inference would call pixel_values null here.
     assert not pa.types.is_null(tokenized.data.schema.field("pixel_values").type)
+
+
+# Each shape the per-row predicate decides: real and padded rows, the rejection sentinel, null and empty ids, a null,
+# empty, all-zero or partly-zero mask.
+_TOKEN_ROWS = [
+    {"input_ids": [1, 2], "attention_mask": [1, 1]},
+    {"input_ids": [1, 2, 0], "attention_mask": [1, 1, 0]},
+    {"input_ids": [0], "attention_mask": [0]},
+    {"input_ids": None, "attention_mask": None},
+    {"input_ids": [], "attention_mask": []},
+    {"input_ids": [5], "attention_mask": None},
+    {"input_ids": [5], "attention_mask": []},
+    {"input_ids": [3, 4], "attention_mask": [0, 1]},
+    {"input_ids": [7], "attention_mask": [0]},
+]
+
+
+def test_valid_example_mask_matches_the_row_predicate():
+    """Row for row, on whole, sliced and multi-chunk batches: a sliced list column's offsets index its unsliced child."""
+    table = pa.Table.from_pylist(_TOKEN_ROWS)
+    batches = [table, table.slice(2, 5), pa.concat_tables([table.slice(1, 4), table.slice(5)])]
+    for batch in [*batches, table.drop_columns("attention_mask")]:
+        expected = [is_valid_example(row) for row in batch.to_pylist()]
+        assert valid_example_mask(batch).tolist() == expected
+
+
+def test_token_id_rows_filter_like_the_row_predicate():
+    """The Arrow path drops exactly the rows the per-row predicate drops and hands back Python rows; a text column
+    stays on the per-row predicate."""
+    rows = _TOKEN_ROWS * 300
+    dataset = Dataset.from_list(rows)
+    assert has_token_id_rows(dataset)
+    assert not has_token_id_rows(Dataset.from_list([{"prompt": "hi"}]), "prompt")
+
+    filtered = coordinated_filter_rejected_rows(dataset, desc="arrow filter", num_proc=2)
+
+    assert filtered.format["type"] is None
+    assert filtered.to_list() == [row for row in rows if is_valid_example(row)]
 
 
 if __name__ == "__main__":

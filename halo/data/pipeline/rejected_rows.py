@@ -3,6 +3,9 @@
 import logging
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
+import pyarrow.compute as pc
 from datasets import Dataset, DatasetDict
 
 from halo.runtime.ranks import is_local_main_process
@@ -61,6 +64,40 @@ def is_valid_example(row: dict[str, Any], filter_field: str = "input_ids") -> bo
         return False
     mask = row.get("attention_mask")
     return mask is None or any(mask)
+
+
+def _is_integer_list(kind: pa.DataType) -> bool:
+    return (pa.types.is_list(kind) or pa.types.is_large_list(kind)) and (
+        pa.types.is_integer(kind.value_type) or pa.types.is_boolean(kind.value_type)
+    )
+
+
+def has_token_id_rows(dataset: Dataset | DatasetDict, filter_field: str = "input_ids") -> bool:
+    """Every split stores ``filter_field``, and any ``attention_mask``, as integer lists: the rows
+    :func:`valid_example_mask` judges."""
+    splits = dataset.values() if isinstance(dataset, DatasetDict) else [dataset]
+    for split in splits:
+        schema = split.data.schema
+        if filter_field not in schema.names or not _is_integer_list(schema.field(filter_field).type):
+            return False
+        if "attention_mask" in schema.names and not _is_integer_list(schema.field("attention_mask").type):
+            return False
+    return True
+
+
+def valid_example_mask(batch: pa.Table, filter_field: str = "input_ids") -> np.ndarray:
+    """:func:`is_valid_example` of every row of an Arrow batch of integer lists, without decoding a row to Python: a
+    non-empty ``filter_field``, and an ``attention_mask`` that is null or holds a nonzero value."""
+    lengths = pc.list_value_length(batch.column(filter_field))
+    keep = pc.fill_null(pc.greater(lengths, 0), False).to_numpy(zero_copy_only=False)
+    if "attention_mask" in batch.column_names:
+        mask = batch.column("attention_mask").combine_chunks()
+        # Offsets index the unsliced child, so a sliced batch is counted through them, not through flatten().
+        offsets = mask.offsets.to_numpy()
+        nonzero = pc.fill_null(pc.cast(mask.values, pa.bool_()), False).to_numpy(zero_copy_only=False)
+        counts = np.concatenate(([0], np.cumsum(nonzero, dtype=np.int64)))
+        keep &= (counts[offsets[1:]] > counts[offsets[:-1]]) | mask.is_null().to_numpy(zero_copy_only=False)
+    return keep
 
 
 def dataset_total_size(dataset: Dataset | DatasetDict) -> int:
