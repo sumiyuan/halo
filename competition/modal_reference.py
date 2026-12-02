@@ -9,6 +9,7 @@ From the root of the checkout:
 import os
 import shlex
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -20,6 +21,12 @@ SCRATCH = "/mnt/halo"
 RESULTS = f"{SCRATCH}/reference/results/{ROW}"
 
 app = modal.App("halo-reference")
+
+# A frozen copy is uploaded: background git activity rewriting .git mid-upload makes Modal abort the build.
+checkout = "."
+if modal.is_local():
+    checkout = tempfile.mkdtemp(prefix="halo-modal-")
+    subprocess.run(["rsync", "-a", "--exclude=.venv", "--exclude=__pycache__", "./", checkout], check=True)
 
 image = (
     modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0")  # CPU row: no GPU attached
@@ -34,7 +41,7 @@ image = (
         }
     )
     # Uploaded on every `modal run`, so each run measures the checkout as it is now.
-    .add_local_dir(".", SRC, ignore=[".venv", "**/__pycache__", "**/*.log", ".env"])
+    .add_local_dir(checkout, SRC, ignore=["**/*.log", ".env"])
 )
 
 volume = modal.Volume.from_name("halo-reference", create_if_missing=True, version=2)
