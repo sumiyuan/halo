@@ -101,8 +101,15 @@ def _equivalence_probes(tokenizer: PreTrainedTokenizer) -> list[str]:
 
 
 def _verify_backend_equivalence(tokenizer: PreTrainedTokenizer, proxy: GigatokenTokenizerProxy) -> None:
-    """Raise if the proxy and the HF tokenizer disagree on any probe's token IDs, untruncated or truncated."""
-    for text in _equivalence_probes(tokenizer):
+    """Raise if the proxy and the HF tokenizer disagree on any probe's token IDs, untruncated, truncated or batched."""
+    probes = _equivalence_probes(tokenizer)
+    expected_batch = [tokenizer(text, add_special_tokens=False)["input_ids"] for text in probes]
+    if [list(ids) for ids in proxy(probes, add_special_tokens=False)["input_ids"]] != expected_batch:
+        raise ValueError(
+            f"gigatoken backend diverges from the HF tokenizer ({tokenizer.name_or_path}) on a batched call over the "
+            f"probes. This tokenizer is not gigatoken-compatible; use tokenizer_backend='hf'."
+        )
+    for text in probes:
         for add_special_tokens in (False, True):
             for extra in ({}, {"truncation": True, "max_length": _TRUNCATION_PROBE_LENGTH}):
                 expected = tokenizer(text, add_special_tokens=add_special_tokens, **extra)["input_ids"]

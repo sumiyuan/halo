@@ -1,11 +1,15 @@
-"""Run a CPU reference row on Modal against this checkout, not the image's bundled Halo.
+"""Run a CPU reference row, or any command, on Modal against this checkout, not the image's bundled Halo.
 
 From the root of the checkout:
-    modal run competition/modal_reference.py             # compare.py run: base_commit vs the checkout
-    modal run competition/modal_reference.py --report    # print the result: block for the manifest
+    modal run competition/modal_reference.py                       # compare.py run, then its report
+    modal run competition/modal_reference.py --report              # only print the report of the last run
+    modal run competition/modal_reference.py --command "pytest -m cpu tests/cpu/data"   # e.g. tests in the image
 """
 
+import os
+import shlex
 import subprocess
+import time
 from pathlib import Path
 
 import modal
@@ -13,6 +17,7 @@ import modal
 ROW = "qwen3-4b-tokenization-cpu16"
 SRC = "/src/halo"  # .git is uploaded too: compare.py exports base_commit from it
 SCRATCH = "/mnt/halo"
+RESULTS = f"{SCRATCH}/reference/results/{ROW}"
 
 app = modal.App("halo-reference")
 
@@ -25,6 +30,7 @@ image = (
             "HF_DATASETS_CACHE": f"{SCRATCH}/hf/datasets",
             "TMPDIR": f"{SCRATCH}/tmp",
             "HALO_DATA_ROOT": SCRATCH,
+            "PYTHONUNBUFFERED": "1",  # child output reaches the Modal log as it is printed
         }
     )
     # Uploaded on every `modal run`, so each run measures the checkout as it is now.
@@ -32,26 +38,57 @@ image = (
 )
 
 volume = modal.Volume.from_name("halo-reference", create_if_missing=True, version=2)
+started = time.monotonic()
+
+
+def log(message: str) -> None:
+    print(f"[modal {time.strftime('%H:%M:%S')} +{time.monotonic() - started:6.0f}s] {message}", flush=True)  # noqa: T201 - the Modal log is the output
+
+
+def run_step(name: str, cmd: list[str], env: dict[str, str] | None = None) -> int:
+    log(f"{name}: {shlex.join(cmd)}")
+    began = time.monotonic()
+    code = subprocess.run(cmd, cwd=SRC, env=env).returncode
+    log(f"{name}: exit {code} after {time.monotonic() - began:.0f}s")
+    return code
 
 
 # The row pins 16 workers and refuses fewer usable CPUs; one spare core keeps the driver off them.
 @app.function(image=image, cpu=17.0, memory=64 * 1024, volumes={SCRATCH: volume}, timeout=3 * 3600)
-def compare(report: bool) -> None:
+def remote(report_only: bool, command: str) -> int:
+    log(f"container up: {len(os.sched_getaffinity(0))} usable CPUs, checkout at {SRC}")
     for d in ("hf/datasets", "tmp"):
         Path(SCRATCH, d).mkdir(parents=True, exist_ok=True)
     kit = ["python", "scripts/benchmarks/reference/compare.py"]
-    if report:
-        cmd = [*kit, "report", f"{SCRATCH}/reference/results/{ROW}"]
-    else:
-        manifest = Path(SRC, "competition/submission.yaml").read_text()
-        base = next(line.split('"')[1] for line in manifest.splitlines() if line.startswith("base_commit:"))
-        cmd = [*kit, "run", ROW, "--base", base]
     try:
-        subprocess.run(cmd, cwd=SRC, check=True)
+        if command:
+            # Local temp and datasets cache: a test's scratch files stay off the shared volume.
+            env = {**os.environ, "TMPDIR": "/tmp", "HF_DATASETS_CACHE": "/tmp/hf_datasets"}
+            return run_step("command", ["bash", "-lc", command], env)
+        if not report_only:
+            manifest = Path(SRC, "competition/submission.yaml").read_text()
+            base = next(line.split('"')[1] for line in manifest.splitlines() if line.startswith("base_commit:"))
+            head = subprocess.run(
+                ["git", "-c", f"safe.directory={SRC}", "rev-parse", "--short", "HEAD"],
+                cwd=SRC,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            log(f"benchmark {ROW}: base {base[:12]} vs head {head or '?'}")
+            log("each launch: data check, a cold tokenize of 100k FineWeb-Edu rows on 16 pinned CPUs, then a digest")
+            code = run_step("compare run", [*kit, "run", ROW, "--base", base])
+            if code:
+                return code
+        return run_step("compare report", [*kit, "report", RESULTS])
     finally:
         volume.commit()
+        log("results saved to the halo-reference volume")
 
 
 @app.local_entrypoint()
-def main(report: bool = False) -> None:
-    compare.remote(report)
+def main(report: bool = False, command: str = "") -> None:
+    log("checkout uploaded; waiting for a container")
+    code = remote.remote(report, command)
+    log(f"done, exit {code}")
+    if code:
+        raise SystemExit(code)
