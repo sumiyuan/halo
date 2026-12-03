@@ -86,6 +86,10 @@ def remote(report_only: bool, command: str, row: str = ROW, base: str = "") -> i
                 capture_output=True,
                 text=True,
             ).stdout.strip()
+            # The upload drops symlinks, which the kit's provenance would record as a modified head.
+            subprocess.run(
+                ["git", "-c", f"safe.directory={SRC}", "checkout", "--", ".claude/skills", ".agents/skills"], cwd=SRC
+            )
             log(f"benchmark {row}: base {base[:12]} vs head {head or '?'}")
             log("each launch: data check, a cold tokenize of 100k FineWeb-Edu rows on 16 pinned CPUs, then a digest")
             code = run_step("compare run", [*kit, "run", row, "--base", base])
