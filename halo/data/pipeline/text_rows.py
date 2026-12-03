@@ -1,9 +1,12 @@
 """Text row processors: the per-row chat render and tokenization a coordinated map runs over a text corpus."""
 
 import functools
+import itertools
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
 from transformers import PreTrainedTokenizer
 
 from halo.data.chat_render import (
@@ -159,32 +162,41 @@ def build_text_batch_processor(
     text_field: str = "text",
     append_eos: bool = True,
     truncate: bool = True,
-) -> Callable[[dict[str, list]], dict[str, list]]:
+) -> Callable[[dict[str, list]], pa.Table]:
     """Batched map for raw-text (pretraining) documents, one tokenizer call per batch: a trailing EOS per document so
     packing keeps boundaries, the typed rejection row for empty text. ``truncate=False`` when packing leaves the
-    overflow to the strategy (``bfd_split`` keeps it, ``bfd`` drops it)."""
+    overflow to the strategy (``bfd_split`` keeps it, ``bfd`` drops it). Returns the ``input_ids`` (int32) and
+    ``attention_mask`` (int8) columns as Arrow, skipping the per-value conversion of Python lists, so the map must
+    remove every source column: a returned table is not merged with them."""
     eos_id = tokenizer.eos_token_id
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
     cap = max_length - 1 if add_eos else max_length
-    rejection = build_rejection_row()
+    rejection = build_rejection_row()["input_ids"]
 
-    def process_batch(batch: dict[str, list]) -> dict[str, list]:
+    def process_batch(batch: dict[str, list]) -> pa.Table:
         rows = len(next(iter(batch.values())))
         texts = batch.get(text_field, [None] * rows)
         kept = [i for i, text in enumerate(texts) if isinstance(text, str) and text]
-        input_ids = [rejection["input_ids"]] * rows
-        attention_mask = [rejection["attention_mask"]] * rows
-        if not kept:
-            return {"input_ids": input_ids, "attention_mask": attention_mask}
-        encoded = encode_untruncated(tokenizer, [texts[i] for i in kept])
-        for i, ids in zip(kept, encoded, strict=True):
-            if truncate and len(ids) > cap:
-                ids = ids[:cap]
-            if add_eos:
-                ids = [*ids, eos_id]
-            input_ids[i] = ids
-            attention_mask[i] = [1] * len(ids)
-        return {"input_ids": input_ids, "attention_mask": attention_mask}
+        input_ids = [rejection] * rows
+        if kept:
+            for i, ids in zip(kept, encode_untruncated(tokenizer, [texts[i] for i in kept]), strict=True):
+                if truncate and len(ids) > cap:
+                    ids = ids[:cap]
+                input_ids[i] = [*ids, eos_id] if add_eos else ids
+        lengths = np.fromiter(map(len, input_ids), np.int32, rows)
+        offsets = np.zeros(rows + 1, np.int32)
+        np.cumsum(lengths, out=offsets[1:])
+        values = np.fromiter(itertools.chain.from_iterable(input_ids), np.int32, offsets[-1])
+        is_kept = np.zeros(rows, np.int8)
+        is_kept[kept] = 1
+        # The rejection row's mask is zero, which is what drops it.
+        mask = np.repeat(is_kept, lengths)
+        return pa.table(
+            {
+                "input_ids": pa.ListArray.from_arrays(offsets, values),
+                "attention_mask": pa.ListArray.from_arrays(offsets, mask),
+            }
+        )
 
     return process_batch
