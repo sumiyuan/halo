@@ -232,5 +232,35 @@ def test_a_backend_that_diverges_on_special_tokens_is_rejected(monkeypatch):
         tb.resolve_tokenizer_backend(tokenizer, "gigatoken")
 
 
+def test_encode_untruncated_matches_the_hf_call_whatever_the_backend_state():
+    """The Rust path resets what the HF call resets: truncation or padding left on the backend must not reach the
+    ids, and split_special_tokens must."""
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    texts = [tokenizer.apply_chat_template(CONVERSATIONS[0], tokenize=False), "plain text 12345", "Ünïcodé 🚀", " "]
+    expected = tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"]
+    rust = tokenizer.backend_tokenizer
+    rust.enable_truncation(max_length=3)
+    rust.enable_padding(length=64)
+    assert tb.encode_untruncated(tokenizer, texts) == expected
+
+    tokenizer.split_special_tokens = True
+    try:
+        split = tokenizer(texts, add_special_tokens=False)["input_ids"]
+        assert split != expected, "control: the chat render holds special tokens"
+        assert tb.encode_untruncated(tokenizer, texts) == split
+    finally:
+        tokenizer.split_special_tokens = False
+        rust.encode_special_tokens = False
+
+
+def test_encode_untruncated_keeps_the_gigatoken_proxy(monkeypatch):
+    """The proxy forwards backend_tokenizer to the HF tokenizer it wraps; encoding must still go through gigatoken."""
+    monkeypatch.setattr(tb, "gigatoken", _FakeGigatoken(corrupt=lambda ids, kw: ids[::-1]))
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    texts = ["first text", "a second, longer text"]
+    proxy = tb.GigatokenTokenizerProxy(tokenizer)
+    assert tb.encode_untruncated(proxy, texts) == tokenizer(texts, add_special_tokens=False)["input_ids"][::-1]
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

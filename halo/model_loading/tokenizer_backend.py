@@ -139,6 +139,20 @@ def resolve_tokenizer_backend(tokenizer: PreTrainedTokenizer, backend: str) -> P
     return proxy
 
 
+def encode_untruncated(tokenizer: PreTrainedTokenizer, texts: list[str]) -> list[list[int]]:
+    """Each text's ids, untruncated and without special tokens, as ``tokenizer(texts, add_special_tokens=False)``. An
+    HF fast tokenizer encodes through its Rust backend's ``encode_batch_fast``, which skips the character offsets the
+    HF call computes and drops; the gigatoken proxy and any other tokenizer go through their own call."""
+    rust = None if type(tokenizer) is GigatokenTokenizerProxy else getattr(tokenizer, "backend_tokenizer", None)
+    if rust is None:
+        return tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"]
+    # The backend state the HF call sets before it encodes.
+    rust.no_truncation()
+    rust.no_padding()
+    rust.encode_special_tokens = tokenizer.split_special_tokens
+    return [encoding.ids for encoding in rust.encode_batch_fast(texts, add_special_tokens=False)]
+
+
 def install_processor_backend(processor: Any, backend: str) -> Any:
     """Install the ``backend`` tokenizer as ``processor.tokenizer`` on a VLM processor, which tokenizes internally."""
     if backend == "hf":

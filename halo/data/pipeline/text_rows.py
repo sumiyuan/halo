@@ -19,6 +19,7 @@ from halo.data.conversation import (
     resolve_json_value,
 )
 from halo.data.pipeline.rejected_rows import build_rejection_row
+from halo.model_loading.tokenizer_backend import encode_untruncated
 from halo.models.introspection.context_window import is_bounded_length
 
 _TEXT_RENDER_KNOBS = (
@@ -176,7 +177,7 @@ def build_text_batch_processor(
         attention_mask = [rejection["attention_mask"]] * rows
         if not kept:
             return {"input_ids": input_ids, "attention_mask": attention_mask}
-        encoded = tokenizer([texts[i] for i in kept], add_special_tokens=False, truncation=False)["input_ids"]
+        encoded = encode_untruncated(tokenizer, [texts[i] for i in kept])
         for i, ids in zip(kept, encoded, strict=True):
             if truncate and len(ids) > cap:
                 ids = ids[:cap]

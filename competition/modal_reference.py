@@ -62,7 +62,7 @@ def run_step(name: str, cmd: list[str], env: dict[str, str] | None = None) -> in
 
 # The row pins 16 workers and refuses fewer usable CPUs; one spare core keeps the driver off them.
 @app.function(image=image, cpu=17.0, memory=64 * 1024, volumes={SCRATCH: volume}, timeout=3 * 3600)
-def remote(report_only: bool, command: str, row: str = ROW) -> int:
+def remote(report_only: bool, command: str, row: str = ROW, base: str = "") -> int:
     log(f"container up: {len(os.sched_getaffinity(0))} usable CPUs, checkout at {SRC}")
     for d in ("hf/datasets", "tmp"):
         Path(SCRATCH, d).mkdir(parents=True, exist_ok=True)
@@ -76,7 +76,8 @@ def remote(report_only: bool, command: str, row: str = ROW) -> int:
             return run_step("command", ["bash", "-lc", command], env)
         if not report_only:
             manifest = Path(SRC, "competition/submission.yaml").read_text()
-            base = next(line.split('"')[1] for line in manifest.splitlines() if line.startswith("base_commit:"))
+            # --base compares against another commit, e.g. the previous head to time one change alone.
+            base = base or next(line.split('"')[1] for line in manifest.splitlines() if line.startswith("base_commit:"))
             head = subprocess.run(
                 ["git", "-c", f"safe.directory={SRC}", "rev-parse", "--short", "HEAD"],
                 cwd=SRC,
@@ -95,9 +96,9 @@ def remote(report_only: bool, command: str, row: str = ROW) -> int:
 
 
 @app.local_entrypoint()
-def main(report: bool = False, command: str = "", row: str = ROW) -> None:
+def main(report: bool = False, command: str = "", row: str = ROW, base: str = "") -> None:
     log("checkout uploaded; waiting for a container")
-    code = remote.remote(report, command, row)
+    code = remote.remote(report, command, row, base)
     log(f"done, exit {code}")
     if code:
         raise SystemExit(code)
