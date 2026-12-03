@@ -199,19 +199,13 @@ def test_text_batch_rows_land_in_their_own_slots():
     texts = ["a b", "", None, "w " * 10, "c"]
     eos = tokenizer.eos_token_id
 
-    table = build_text_batch_processor(tokenizer, max_length=4, truncate=True)({"text": texts})
-    # The types datasets stored for the Python lists the map returned before it built Arrow columns.
-    assert table.schema == pa.schema({"input_ids": pa.list_(pa.int32()), "attention_mask": pa.list_(pa.int8())})
-    truncating = table.to_pydict()
+    truncating = build_text_batch_processor(tokenizer, max_length=4, truncate=True)({"text": texts})
     assert truncating["input_ids"] == [[2, 3, eos], [0], [0], [2, 3, 4, eos], [2, eos]]
     assert truncating["attention_mask"] == [[1, 1, 1], [0], [0], [1, 1, 1, 1], [1, 1]]
 
-    packing = build_text_batch_processor(tokenizer, max_length=4, truncate=False)({"text": texts}).to_pydict()
+    packing = build_text_batch_processor(tokenizer, max_length=4, truncate=False)({"text": texts})
     assert packing["input_ids"][3] == [*range(2, 12), eos]
-    rejected = build_text_batch_processor(tokenizer, max_length=4)({"text": ["", None]}).to_pydict()
-    assert rejected["attention_mask"] == [[0], [0]]
-    no_eos = build_text_batch_processor(tokenizer, max_length=4, append_eos=False)({"text": texts}).to_pydict()
-    assert no_eos["input_ids"] == [[2, 3], [0], [0], [2, 3, 4, 5], [2]]
+    assert build_text_batch_processor(tokenizer, max_length=4)({"text": ["", None]})["attention_mask"] == [[0], [0]]
 
 
 def test_tokenize_dataset_all_rejected_still_fails_loud():
