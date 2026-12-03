@@ -27,11 +27,11 @@
  ],
  "warm_up": "run",
  "base_commit": "e4048dd7cbbfbc71dacf58281fa0f9063675af9f",
- "head_commit": "610a3c7ac1a8d7eb544c80fdcf7bf52836133630",
+ "head_commit": "97144b84890d76d1b9a917814df1144d26299d1b",
  "head": {
-  "commit": "610a3c7ac1a8d7eb544c80fdcf7bf52836133630",
-  "modified": true,
-  "changes_sha256": "804d18a78aaf5ff37705c1b1a795e0f4dad93fd90923dad77cfce77067a485d7"
+  "commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+  "modified": false,
+  "changes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
  "head_changed_during_run": false,
  "config": "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml",
@@ -140,49 +140,49 @@
    "fit_problems": [],
    "base_fits": true,
    "head_fits": true,
-   "base_rate": 2850835.4033141616,
+   "base_rate": 2905235.5306513156,
    "base_repeats": [
-    2886575.7086834307,
-    2850835.4033141616,
-    2691189.003912032
+    2902900.653824007,
+    2905235.5306513156,
+    2938281.082516902
    ],
    "base_launches": [
     {
-     "tokens_per_second": 2886575.7086834307,
+     "tokens_per_second": 2902900.653824007,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/base-1"
     },
     {
-     "tokens_per_second": 2850835.4033141616,
+     "tokens_per_second": 2905235.5306513156,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/base-2"
     },
     {
-     "tokens_per_second": 2691189.003912032,
+     "tokens_per_second": 2938281.082516902,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/base-3"
     }
    ],
-   "head_rate": 3601648.6715949946,
+   "head_rate": 3976991.885106756,
    "head_repeats": [
-    3601648.6715949946,
-    3787628.176570979,
-    3457901.2832414825
+    3975139.9774103975,
+    4055172.6634059646,
+    3976991.885106756
    ],
    "head_launches": [
     {
-     "tokens_per_second": 3601648.6715949946,
+     "tokens_per_second": 3975139.9774103975,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/head-1"
     },
     {
-     "tokens_per_second": 3787628.176570979,
+     "tokens_per_second": 4055172.6634059646,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/head-2"
     },
     {
-     "tokens_per_second": 3457901.2832414825,
+     "tokens_per_second": 3976991.885106756,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/head-3"
     }
    ],
-   "noise_margin": 0.18309775516415183,
+   "noise_margin": 0.024356323829595437,
    "within_noise": false,
-   "speedup": 1.2633660531253383,
+   "speedup": 1.3689051518019837,
    "checks": {
     "inputs": {
      "pass": true,
@@ -222,14 +222,14 @@
   }
  ],
  "verdict": {
-  "gain": 1.2633660531253383,
+  "gain": 1.3689051518019837,
   "points_measured": 1,
   "points_outside_noise": 1,
   "points_fit_on_head_only": [],
   "failed": [],
   "pass": true
  },
- "wall_seconds": 545.8,
- "launch_seconds": 524.9,
+ "wall_seconds": 524.4,
+ "launch_seconds": 501.9,
  "launches": 8
 }

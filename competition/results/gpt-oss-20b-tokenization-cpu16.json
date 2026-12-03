@@ -27,11 +27,11 @@
  ],
  "warm_up": "run",
  "base_commit": "e4048dd7cbbfbc71dacf58281fa0f9063675af9f",
- "head_commit": "610a3c7ac1a8d7eb544c80fdcf7bf52836133630",
+ "head_commit": "97144b84890d76d1b9a917814df1144d26299d1b",
  "head": {
-  "commit": "610a3c7ac1a8d7eb544c80fdcf7bf52836133630",
-  "modified": true,
-  "changes_sha256": "804d18a78aaf5ff37705c1b1a795e0f4dad93fd90923dad77cfce77067a485d7"
+  "commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+  "modified": false,
+  "changes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
  "head_changed_during_run": false,
  "config": "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml",
@@ -140,49 +140,49 @@
    "fit_problems": [],
    "base_fits": true,
    "head_fits": true,
-   "base_rate": 3273315.103263026,
+   "base_rate": 4416960.3777552815,
    "base_repeats": [
-    3273315.103263026,
-    3346706.9749422427,
-    3219521.559305294
+    4574698.5644121235,
+    4290728.869277344,
+    4416960.3777552815
    ],
    "base_launches": [
     {
-     "tokens_per_second": 3273315.103263026,
+     "tokens_per_second": 4574698.5644121235,
      "dir": "/mnt/halo/reference/results/gpt-oss-20b-tokenization-cpu16/sample/base-1"
     },
     {
-     "tokens_per_second": 3346706.9749422427,
+     "tokens_per_second": 4290728.869277344,
      "dir": "/mnt/halo/reference/results/gpt-oss-20b-tokenization-cpu16/sample/base-2"
     },
     {
-     "tokens_per_second": 3219521.559305294,
+     "tokens_per_second": 4416960.3777552815,
      "dir": "/mnt/halo/reference/results/gpt-oss-20b-tokenization-cpu16/sample/base-3"
     }
    ],
-   "head_rate": 4328467.321428693,
+   "head_rate": 6644970.405438568,
    "head_repeats": [
-    4328467.321428693,
-    4419066.770308967,
-    3959186.4656915828
+    6465097.763526688,
+    6644970.405438568,
+    7190454.641764637
    ],
    "head_launches": [
     {
-     "tokens_per_second": 4328467.321428693,
+     "tokens_per_second": 6465097.763526688,
      "dir": "/mnt/halo/reference/results/gpt-oss-20b-tokenization-cpu16/sample/head-1"
     },
     {
-     "tokens_per_second": 4419066.770308967,
+     "tokens_per_second": 6644970.405438568,
      "dir": "/mnt/halo/reference/results/gpt-oss-20b-tokenization-cpu16/sample/head-2"
     },
     {
-     "tokens_per_second": 3959186.4656915828,
+     "tokens_per_second": 7190454.641764637,
      "dir": "/mnt/halo/reference/results/gpt-oss-20b-tokenization-cpu16/sample/head-3"
     }
    ],
-   "noise_margin": 0.08670467219042333,
+   "noise_margin": 0.12858149987711417,
    "within_noise": false,
-   "speedup": 1.3223497234084893,
+   "speedup": 1.5044215562593684,
    "checks": {
     "inputs": {
      "pass": true,
@@ -222,14 +222,14 @@
   }
  ],
  "verdict": {
-  "gain": 1.3223497234084893,
+  "gain": 1.5044215562593684,
   "points_measured": 1,
   "points_outside_noise": 1,
   "points_fit_on_head_only": [],
   "failed": [],
   "pass": true
  },
- "wall_seconds": 527.2,
- "launch_seconds": 506.8,
+ "wall_seconds": 368.0,
+ "launch_seconds": 346.2,
  "launches": 8
 }
