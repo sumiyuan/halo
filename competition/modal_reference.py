@@ -77,7 +77,9 @@ def remote(report_only: bool, command: str, row: str = ROW, base: str = "") -> i
         if not report_only:
             manifest = Path(SRC, "competition/submission.yaml").read_text()
             # --base compares against another commit, e.g. the previous head to time one change alone.
-            base = base or next(line.split('"')[1] for line in manifest.splitlines() if line.startswith("base_commit:"))
+            base = base or next(
+                line.split('"')[1] for line in manifest.splitlines() if line.startswith("base_commit:")
+            )
             head = subprocess.run(
                 ["git", "-c", f"safe.directory={SRC}", "rev-parse", "--short", "HEAD"],
                 cwd=SRC,
