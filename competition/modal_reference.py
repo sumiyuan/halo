@@ -3,6 +3,7 @@
 From the root of the checkout:
     modal run competition/modal_reference.py                       # compare.py run, then its report
     modal run competition/modal_reference.py --report              # only print the report of the last run
+    modal run competition/modal_reference.py --row gpt-oss-20b-tokenization-cpu16   # another preparation row
     modal run competition/modal_reference.py --command "pytest -m cpu tests/cpu/data"   # e.g. tests in the image
 """
 
@@ -18,7 +19,6 @@ import modal
 ROW = "qwen3-4b-tokenization-cpu16"
 SRC = "/src/halo"  # .git is uploaded too: compare.py exports base_commit from it
 SCRATCH = "/mnt/halo"
-RESULTS = f"{SCRATCH}/reference/results/{ROW}"
 
 app = modal.App("halo-reference")
 
@@ -62,7 +62,7 @@ def run_step(name: str, cmd: list[str], env: dict[str, str] | None = None) -> in
 
 # The row pins 16 workers and refuses fewer usable CPUs; one spare core keeps the driver off them.
 @app.function(image=image, cpu=17.0, memory=64 * 1024, volumes={SCRATCH: volume}, timeout=3 * 3600)
-def remote(report_only: bool, command: str) -> int:
+def remote(report_only: bool, command: str, row: str = ROW) -> int:
     log(f"container up: {len(os.sched_getaffinity(0))} usable CPUs, checkout at {SRC}")
     for d in ("hf/datasets", "tmp"):
         Path(SCRATCH, d).mkdir(parents=True, exist_ok=True)
@@ -71,6 +71,8 @@ def remote(report_only: bool, command: str) -> int:
         if command:
             # Local temp and datasets cache: a test's scratch files stay off the shared volume.
             env = {**os.environ, "TMPDIR": "/tmp", "HF_DATASETS_CACHE": "/tmp/hf_datasets"}
+            # The tests' port pool sits below the ephemeral range, which Modal starts at 16000; Linux's default is 32768.
+            Path("/proc/sys/net/ipv4/ip_local_port_range").write_text("32768 60999")
             return run_step("command", ["bash", "-lc", command], env)
         if not report_only:
             manifest = Path(SRC, "competition/submission.yaml").read_text()
@@ -81,21 +83,21 @@ def remote(report_only: bool, command: str) -> int:
                 capture_output=True,
                 text=True,
             ).stdout.strip()
-            log(f"benchmark {ROW}: base {base[:12]} vs head {head or '?'}")
+            log(f"benchmark {row}: base {base[:12]} vs head {head or '?'}")
             log("each launch: data check, a cold tokenize of 100k FineWeb-Edu rows on 16 pinned CPUs, then a digest")
-            code = run_step("compare run", [*kit, "run", ROW, "--base", base])
+            code = run_step("compare run", [*kit, "run", row, "--base", base])
             if code:
                 return code
-        return run_step("compare report", [*kit, "report", RESULTS])
+        return run_step("compare report", [*kit, "report", f"{SCRATCH}/reference/results/{row}"])
     finally:
         volume.commit()
         log("results saved to the halo-reference volume")
 
 
 @app.local_entrypoint()
-def main(report: bool = False, command: str = "") -> None:
+def main(report: bool = False, command: str = "", row: str = ROW) -> None:
     log("checkout uploaded; waiting for a container")
-    code = remote.remote(report, command)
+    code = remote.remote(report, command, row)
     log(f"done, exit {code}")
     if code:
         raise SystemExit(code)

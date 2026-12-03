@@ -3,6 +3,11 @@
 ``list<null>``, which raises ``TypeError`` against real ``list<int64>`` shards. :func:`build_rejection_row` and
 :func:`blank_conversation` carry real types; the VLM map pins its schema via ``features=``."""
 
+import glob
+import json
+import os
+from pathlib import Path
+
 import pyarrow as pa
 import pytest
 from datasets import Dataset
@@ -20,7 +25,10 @@ from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_ba
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import tokenize_dataset, tokenize_vlm_dataset
 from halo.data.turn_markers import resolve_eos_token_ids
+from halo.runtime import filesystem
 from scripts.training.grpo.online import build_rlvr_row_fn
+from tests.common.distributed import reset_shared_filesystem_consensus
+from tests.common.gloo import run_gloo_ranks
 from tests.common.vlm_fakes import FakeVLMProcessorBase
 
 
@@ -381,6 +389,47 @@ def test_token_id_rows_filter_like_the_row_predicate():
 
     assert filtered.format["type"] is None
     assert filtered.to_list() == [row for row in rows if is_valid_example(row)]
+
+
+_NODE_TEXTS = ["", None, "one", "a b c d e f g h i j k l", "two words"] * 80
+_NODE_CONFIG = {"model_name_or_path": "fake/model", "mode": "text", "max_length": 8, "num_proc": 2}
+
+
+def _tokenize_as_a_node_rank(rank: int, root: str, shared: bool) -> None:
+    """Rank ``rank`` of two nodes of two ranks; a per-node filesystem gives each node its own datasets cache."""
+    os.environ.update(
+        LOCAL_RANK=str(rank % 2), HF_DATASETS_CACHE=os.path.join(root, "shared" if shared else f"node{rank // 2}")
+    )
+    reset_shared_filesystem_consensus()
+    filesystem.resolve_shared_filesystem_consensus()  # What init_distributed does for a real run.
+    tokenized = tokenize_dataset(
+        Dataset.from_dict({"text": _NODE_TEXTS}), _WordTokenizer(), PreprocessingConfig(**_NODE_CONFIG)
+    )
+    Path(root, f"rank{rank}.json").write_text(json.dumps(tokenized.to_dict()["input_ids"]))
+
+
+@pytest.mark.parametrize("shared", [True, False], ids=["shared-fs", "per-node-fs"])
+def test_text_tokenize_across_nodes_matches_one_process(tmp_path, shared):
+    """Batched tokenization and the Arrow filter across two nodes: every rank holds the single process's rows, one
+    writer per filesystem filled the cache."""
+    expected = tokenize_dataset(
+        Dataset.from_dict({"text": _NODE_TEXTS}), _WordTokenizer(), PreprocessingConfig(**_NODE_CONFIG)
+    ).to_dict()["input_ids"]
+
+    run_gloo_ranks(
+        _tokenize_as_a_node_rank,
+        4,
+        str(tmp_path),
+        shared,
+        env={"LOCAL_WORLD_SIZE": "2", "DIST_INPUT_SHARED_FILESYSTEM": "1" if shared else "0"},
+    )
+
+    assert len(expected) == 3 * 80
+    for rank in range(4):
+        assert json.loads((tmp_path / f"rank{rank}.json").read_text()) == expected, f"rank {rank}"
+    caches = ["shared"] if shared else ["node0", "node1"]
+    for cache in caches:
+        assert glob.glob(str(tmp_path / cache / "*.arrow")), f"no cache file in {cache}"
 
 
 if __name__ == "__main__":
