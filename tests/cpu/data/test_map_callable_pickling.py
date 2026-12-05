@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 """A multi-worker coordinated map or filter pickles its callable once (``datasets`` does per worker task, about a
-second each for a captured tokenizer) and writes what a single-process run writes. The cache name comes from the
+second each for a captured tokenizer) and writes what a single-process run writes. A captured tokenizer crosses as
+one C pickle, dill's Python pickler taking seconds over a vocab held as Python objects. The cache name comes from the
 bare callable, so ranks at different worker counts name one file."""
 
 import functools
 import json
 import os
+import pickle
 
 import pytest
 from accelerate import PartialState
@@ -14,9 +16,14 @@ from datasets import Dataset, DatasetDict
 import halo.data.pipeline.coordinated_map as coordination
 from halo.data.pipeline.coordinated_map import coordinated_filter, coordinated_map
 from halo.data.pipeline.map_cache_key import CACHE_KEY_ATTR, map_cache_file_name
+from halo.data.pipeline.text_rows import build_text_batch_processor
 from tests.common.gloo import run_gloo_ranks
+from tests.common.models import QWEN3_0_6B
+from tests.common.tokenizers import load_cached_tokenizer
 
 _ROWS = Dataset.from_dict({"x": list(range(32))})
+
+_TEXTS = {"text": ["The quick brown fox. 12345", "Ünïcodé — “quotes” 🚀", "", "<|im_start|>user\n\tdef f(): pass"]}
 
 _WORKERS = 4
 
@@ -100,6 +107,36 @@ def test_every_split_of_a_dataset_dict_shares_the_one_pickle():
     assert filtered["train"]["x"] == [x for x in _ROWS["x"] if x % 4 == 0]
     assert filtered["test"]["x"] == [0, 4]
     assert _CountedState.pickles == 1
+
+
+def _restored(fn):
+    """What a worker rebuilds from the once-pickled ``fn``, and the payload it is rebuilt from."""
+    wrapped = coordination._PickledOnceCallable(fn, None, "cache-key")
+    payload = wrapped.__reduce__()[1][0]
+    return pickle.loads(pickle.dumps(wrapped)), payload
+
+
+def test_a_captured_tokenizer_crosses_as_one_c_pickle():
+    """Qwen3's tokenizer holds its vocab and merges as Python objects, which dill would walk one by one."""
+    tokenizer = load_cached_tokenizer(QWEN3_0_6B)
+    process = build_text_batch_processor(tokenizer, max_length=64)
+    restored, payload = _restored(process)
+    assert pickle.dumps(tokenizer, protocol=pickle.HIGHEST_PROTOCOL) in payload
+    assert restored(_TEXTS) == process(_TEXTS)
+
+
+def test_a_tokenizer_the_c_pickler_refuses_crosses_through_dill():
+    tokenizer = load_cached_tokenizer(QWEN3_0_6B)
+    tokenizer.normalize_hook = lambda text: text.strip()
+    with pytest.raises((pickle.PicklingError, AttributeError)):
+        pickle.dumps(tokenizer)
+    process = build_text_batch_processor(tokenizer, max_length=64)
+    restored, _ = _restored(process)
+    assert restored(_TEXTS) == process(_TEXTS)
+    rebuilt = next(
+        cell.cell_contents for cell in restored.__closure__ if hasattr(cell.cell_contents, "normalize_hook")
+    )
+    assert rebuilt.normalize_hook(" a ") == "a"
 
 
 def _rows_and_names(result: Dataset | DatasetDict) -> tuple:

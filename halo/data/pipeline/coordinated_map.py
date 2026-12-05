@@ -6,6 +6,7 @@ import functools
 import inspect
 import logging
 import os
+import pickle
 import shutil
 import types
 import uuid
@@ -19,6 +20,7 @@ import pyarrow.compute as pc
 from datasets import Dataset, DatasetDict, load_from_disk
 from datasets import fingerprint as hf_fingerprint
 from multiprocess.reduction import ForkingPickler
+from transformers import PreTrainedTokenizerBase
 from trl.data_utils import _pack_bfd, _pack_wrapped
 
 from halo.data.pipeline.map_cache_key import (
@@ -142,6 +144,18 @@ def _load_map_callable(payload: bytes, cache_key: str) -> Callable:
     return ForkingPickler.loads(payload)
 
 
+class _MapCallablePickler(ForkingPickler):
+    """The pool's dill pickler, handing a captured tokenizer to the C pickler: dill pickles in Python, seconds for a
+    tokenizer holding its vocab and merges as Python objects (Qwen2's, Gemma's)."""
+
+    def reducer_override(self, obj):
+        if isinstance(obj, PreTrainedTokenizerBase):
+            # One the C pickler refuses (a captured local function) stays with dill.
+            with contextlib.suppress(pickle.PicklingError, TypeError, AttributeError):
+                return pickle.loads, (pickle.dumps(obj, protocol=pickle.HIGHEST_PROTOCOL),)
+        return NotImplemented
+
+
 class _PickledOnceCallable:
     """A multi-worker map callable that pickles itself once: ``datasets`` pickles the callable into each task serially,
     about a second each for a captured tokenizer. ``cache_key`` rides along so the fingerprint ``datasets`` takes of
@@ -157,8 +171,8 @@ class _PickledOnceCallable:
 
     def __reduce__(self):
         if self._payload is None:
-            # The pickler the pool's task queue uses, so a worker rebuilds what a per-task pickle would carry.
-            self._payload = bytes(ForkingPickler.dumps(self._fn))
+            # The pool's task-queue pickler, so a worker rebuilds what a per-task pickle would carry.
+            self._payload = bytes(_MapCallablePickler.dumps(self._fn))
         return _load_map_callable, (self._payload, self._cache_key)
 
 
