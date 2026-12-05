@@ -25,23 +25,21 @@ A map with 16 workers pickles its function once and sends it to each worker. Tha
 
 ## Result
 
-3,045,481.0 text-tokens/s without the change and 5,205,558.5 with it (×1.709), on the reference row `qwen3-4b-tokenization-cpu16`: Qwen/Qwen3-4B-Instruct-2507's tokenizer over 100,000 FineWeb-Edu rows, CPU only, 16 map workers on 16 pinned CPUs, 3 interleaved repeats per side, measured on a Modal CPU container. The token ids match the base on every repeat. Modal's speed moves from job to job, so only the ratio within one job counts; this job's noise margin was 5.0%.
+3,070,520.8 text-tokens/s without the change and 4,552,307.5 with it (×1.483), on the reference row `qwen3-4b-tokenization-cpu16`: Qwen/Qwen3-4B-Instruct-2507's tokenizer over 100,000 FineWeb-Edu rows, CPU only, 16 map workers on 16 pinned CPUs, 3 interleaved repeats per side. It ran on a Modal container with one H100, which the row leaves idle. The token ids match the base on every repeat. Modal's speed moves from job to job, so only the ratio within one job counts; this job's noise margin was 26.2%. The kit at this base counts loading the tokenizer and the sample in the clock, which both sides pay, so the ratio is lower than under the Dec 1 kit.
 
-- whole sample: 3,045,481.0 before, 5,205,558.5 after
+- whole sample: 3,070,520.8 before, 4,552,307.5 after
 
-The other five tokenization rows gain too, run the same way, with token ids matching the base on every repeat:
+The other five tokenization rows gain too, run the same way against the same base on Modal CPU containers, with token ids matching the base on every repeat:
 
-| Row | Before (tokens/s) | After (tokens/s) | Speedup |
-|---|---|---|---|
-| `gpt-oss-20b-tokenization-cpu16` | 3,938,898.5 | 6,541,208.6 | 1.661 |
-| `gemma4-26b-a4b-tokenization-cpu16` | 2,970,796.2 | 5,753,692.4 | 1.937 |
-| `mistral-small-4-tokenization-cpu16` | 3,927,256.8 | 7,179,130.2 | 1.828 |
-| `nemotron-3.5-lightning-tokenization-cpu16` | 2,920,386.1 | 5,089,931.2 | 1.743 |
-| `inkling2-small-tokenization-cpu16` | 4,050,728.4 | 6,489,610.0 | 1.602 |
+| Row | Before (tokens/s) | After (tokens/s) | Speedup | Noise margin |
+|---|---|---|---|---|
+| `gpt-oss-20b-tokenization-cpu16` | 3,129,718.8 | 4,724,386.8 | 1.510 | 6.7% |
+| `gemma4-26b-a4b-tokenization-cpu16` | 3,368,677.4 | 5,640,186.4 | 1.674 | 8.7% |
+| `mistral-small-4-tokenization-cpu16` | 3,649,435.3 | 5,992,641.2 | 1.642 | 8.3% |
+| `nemotron-3.5-lightning-tokenization-cpu16` | 4,074,277.2 | 6,457,542.5 | 1.585 | 17.4% |
+| `inkling2-small-tokenization-cpu16` | 4,120,073.8 | 6,545,474.6 | 1.589 | 10.2% |
 
-The Nemotron job ran on a noisy host, with a 54.6% noise margin.
-
-The full CPU test suite ran on this head on Modal: 24,210 tests pass and 24 fail. Each of the 24 also fails on the base commit, in the sandbox, gloo harness, Nemotron-H mixed image rows, weight sync and other environment checks.
+The full CPU test suite ran on Modal on this work before the merge of the competition tip: 24,210 tests pass and 24 fail. Each of the 24 also fails on the previous base commit, in the sandbox, gloo harness, Nemotron-H mixed image rows, weight sync and other environment checks. After the merge, ruff and the conventions, data and model-loading tests ran: 4,351 pass, and the 6 that fail are gloo harness and host memory tests from that same list.
 
 ## How to reproduce
 
@@ -49,7 +47,7 @@ The full CPU test suite ran on this head on Modal: 24,210 tests pass and 24 fail
 python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16
 ```
 
-No GPU: it runs on CPU only and needs 16 usable CPUs. Measured on a Modal CPU container, which reports no GPU type. Its run time from an empty cache has not been measured yet. `competition/modal_reference.py` runs the full base-vs-change comparison on Modal.
+It runs on CPU only and needs 16 usable CPUs. On the H100 machine it took 1.4 minutes from an empty data root and Hugging Face cache, with the data build and the tokenizer download. `competition/modal_reference.py` runs the full base-vs-change comparison on Modal; `--gpu H100` attaches the GPU.
 
 ## What it builds on
 
