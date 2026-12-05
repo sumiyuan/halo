@@ -41,6 +41,8 @@ The other five tokenization rows gain too, run the same way, with token ids matc
 
 The Nemotron job ran on a noisy host, with a 54.6% noise margin.
 
+The full CPU test suite ran on this head on Modal: 24,210 tests pass and 24 fail. Each of the 24 also fails on the base commit, in the sandbox, gloo harness, Nemotron-H mixed image rows, weight sync and other environment checks.
+
 ## How to reproduce
 
 ```bash
