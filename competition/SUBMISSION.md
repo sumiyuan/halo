@@ -11,7 +11,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Reference row (optimization tracks): qwen3-4b-tokenization-cpu16
 - Best-use tracks: modal
 - Team lead: @sumiyuan
-- Branch of the public fork that holds the final code: not chosen yet
+- Branch of the public fork that holds the final code: opt-hf-tokenization
 
 ## What changed and why
 

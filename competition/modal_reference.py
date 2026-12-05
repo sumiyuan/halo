@@ -5,6 +5,7 @@ From the root of the checkout:
     modal run competition/modal_reference.py --report              # only print the report of the last run
     modal run competition/modal_reference.py --row gpt-oss-20b-tokenization-cpu16   # another preparation row
     modal run competition/modal_reference.py --command "pytest -m cpu tests/cpu/data"   # e.g. tests in the image
+    modal run competition/modal_reference.py --gpu H100            # the same on a machine with that GPU type
 """
 
 import os
@@ -102,9 +103,11 @@ def remote(report_only: bool, command: str, row: str = ROW, base: str = "") -> i
 
 
 @app.local_entrypoint()
-def main(report: bool = False, command: str = "", row: str = ROW, base: str = "") -> None:
+def main(report: bool = False, command: str = "", row: str = ROW, base: str = "", gpu: str = "") -> None:
     log("checkout uploaded; waiting for a container")
-    code = remote.remote(report, command, row, base)
+    # A CPU row leaves the GPU idle; it only names the machine type run.hardware records.
+    fn = remote.with_options(gpu=gpu) if gpu else remote
+    code = fn.remote(report, command, row, base)
     log(f"done, exit {code}")
     if code:
         raise SystemExit(code)
