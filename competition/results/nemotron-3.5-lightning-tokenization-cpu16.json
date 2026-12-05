@@ -27,9 +27,9 @@
  ],
  "warm_up": "run",
  "base_commit": "e4048dd7cbbfbc71dacf58281fa0f9063675af9f",
- "head_commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+ "head_commit": "4d698c9229ba66800107cc69a1110f43dde67466",
  "head": {
-  "commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+  "commit": "4d698c9229ba66800107cc69a1110f43dde67466",
   "modified": false,
   "changes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
@@ -140,49 +140,49 @@
    "fit_problems": [],
    "base_fits": true,
    "head_fits": true,
-   "base_rate": 4835655.0538428845,
+   "base_rate": 2920386.140081385,
    "base_repeats": [
-    4928600.706265535,
-    4835655.0538428845,
-    4818281.194474842
+    2442790.861666391,
+    2920386.140081385,
+    3240601.1407277137
    ],
    "base_launches": [
     {
-     "tokens_per_second": 4928600.706265535,
+     "tokens_per_second": 2442790.861666391,
      "dir": "/mnt/halo/reference/results/nemotron-3.5-lightning-tokenization-cpu16/sample/base-1"
     },
     {
-     "tokens_per_second": 4835655.0538428845,
+     "tokens_per_second": 2920386.140081385,
      "dir": "/mnt/halo/reference/results/nemotron-3.5-lightning-tokenization-cpu16/sample/base-2"
     },
     {
-     "tokens_per_second": 4818281.194474842,
+     "tokens_per_second": 3240601.1407277137,
      "dir": "/mnt/halo/reference/results/nemotron-3.5-lightning-tokenization-cpu16/sample/base-3"
     }
    ],
-   "head_rate": 7354800.037115623,
+   "head_rate": 5089931.188285502,
    "head_repeats": [
-    7354800.037115623,
-    7389078.468148994,
-    6933092.150889404
+    5089931.188285502,
+    4999450.117586462,
+    7432875.714732284
    ],
    "head_launches": [
     {
-     "tokens_per_second": 7354800.037115623,
+     "tokens_per_second": 5089931.188285502,
      "dir": "/mnt/halo/reference/results/nemotron-3.5-lightning-tokenization-cpu16/sample/head-1"
     },
     {
-     "tokens_per_second": 7389078.468148994,
+     "tokens_per_second": 4999450.117586462,
      "dir": "/mnt/halo/reference/results/nemotron-3.5-lightning-tokenization-cpu16/sample/head-2"
     },
     {
-     "tokens_per_second": 6933092.150889404,
+     "tokens_per_second": 7432875.714732284,
      "dir": "/mnt/halo/reference/results/nemotron-3.5-lightning-tokenization-cpu16/sample/head-3"
     }
    ],
-   "noise_margin": 0.04776318096791888,
+   "noise_margin": 0.5463731443671961,
    "within_noise": false,
-   "speedup": 1.5209521678496856,
+   "speedup": 1.742896639053237,
    "checks": {
     "inputs": {
      "pass": true,
@@ -222,14 +222,14 @@
   }
  ],
  "verdict": {
-  "gain": 1.5209521678496856,
+  "gain": 1.742896639053237,
   "points_measured": 1,
   "points_outside_noise": 1,
   "points_fit_on_head_only": [],
   "failed": [],
   "pass": true
  },
- "wall_seconds": 361.1,
- "launch_seconds": 340.1,
+ "wall_seconds": 563.2,
+ "launch_seconds": 527.7,
  "launches": 8
 }

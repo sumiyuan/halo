@@ -27,9 +27,9 @@
  ],
  "warm_up": "run",
  "base_commit": "e4048dd7cbbfbc71dacf58281fa0f9063675af9f",
- "head_commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+ "head_commit": "4d698c9229ba66800107cc69a1110f43dde67466",
  "head": {
-  "commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+  "commit": "4d698c9229ba66800107cc69a1110f43dde67466",
   "modified": false,
   "changes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
@@ -140,49 +140,49 @@
    "fit_problems": [],
    "base_fits": true,
    "head_fits": true,
-   "base_rate": 2905235.5306513156,
+   "base_rate": 2970796.2458782187,
    "base_repeats": [
-    2902900.653824007,
-    2905235.5306513156,
-    2938281.082516902
+    2910986.2035289463,
+    2970796.2458782187,
+    3045866.2351894677
    ],
    "base_launches": [
     {
-     "tokens_per_second": 2902900.653824007,
+     "tokens_per_second": 2910986.2035289463,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/base-1"
     },
     {
-     "tokens_per_second": 2905235.5306513156,
+     "tokens_per_second": 2970796.2458782187,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/base-2"
     },
     {
-     "tokens_per_second": 2938281.082516902,
+     "tokens_per_second": 3045866.2351894677,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/base-3"
     }
    ],
-   "head_rate": 3976991.885106756,
+   "head_rate": 5753692.439353671,
    "head_repeats": [
-    3975139.9774103975,
-    4055172.6634059646,
-    3976991.885106756
+    5753692.439353671,
+    5616105.476357921,
+    5847367.025600261
    ],
    "head_launches": [
     {
-     "tokens_per_second": 3975139.9774103975,
+     "tokens_per_second": 5753692.439353671,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/head-1"
     },
     {
-     "tokens_per_second": 4055172.6634059646,
+     "tokens_per_second": 5616105.476357921,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/head-2"
     },
     {
-     "tokens_per_second": 3976991.885106756,
+     "tokens_per_second": 5847367.025600261,
      "dir": "/mnt/halo/reference/results/gemma4-26b-a4b-tokenization-cpu16/sample/head-3"
     }
    ],
-   "noise_margin": 0.024356323829595437,
+   "noise_margin": 0.08809095090246327,
    "within_noise": false,
-   "speedup": 1.3689051518019837,
+   "speedup": 1.936750945924526,
    "checks": {
     "inputs": {
      "pass": true,
@@ -222,14 +222,14 @@
   }
  ],
  "verdict": {
-  "gain": 1.3689051518019837,
+  "gain": 1.936750945924526,
   "points_measured": 1,
   "points_outside_noise": 1,
   "points_fit_on_head_only": [],
   "failed": [],
   "pass": true
  },
- "wall_seconds": 524.4,
- "launch_seconds": 501.9,
+ "wall_seconds": 502.2,
+ "launch_seconds": 478.2,
  "launches": 8
 }

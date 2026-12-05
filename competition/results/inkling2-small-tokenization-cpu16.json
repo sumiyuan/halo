@@ -27,9 +27,9 @@
  ],
  "warm_up": "run",
  "base_commit": "e4048dd7cbbfbc71dacf58281fa0f9063675af9f",
- "head_commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+ "head_commit": "4d698c9229ba66800107cc69a1110f43dde67466",
  "head": {
-  "commit": "97144b84890d76d1b9a917814df1144d26299d1b",
+  "commit": "4d698c9229ba66800107cc69a1110f43dde67466",
   "modified": false,
   "changes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
@@ -140,49 +140,49 @@
    "fit_problems": [],
    "base_fits": true,
    "head_fits": true,
-   "base_rate": 3870996.8343939893,
+   "base_rate": 4050728.3960627015,
    "base_repeats": [
-    3870996.8343939893,
-    3896610.0811586855,
-    3716181.4557931367
+    4063086.6863144496,
+    4050728.3960627015,
+    3987822.353886118
    ],
    "base_launches": [
     {
-     "tokens_per_second": 3870996.8343939893,
+     "tokens_per_second": 4063086.6863144496,
      "dir": "/mnt/halo/reference/results/inkling2-small-tokenization-cpu16/sample/base-1"
     },
     {
-     "tokens_per_second": 3896610.0811586855,
+     "tokens_per_second": 4050728.3960627015,
      "dir": "/mnt/halo/reference/results/inkling2-small-tokenization-cpu16/sample/base-2"
     },
     {
-     "tokens_per_second": 3716181.4557931367,
+     "tokens_per_second": 3987822.353886118,
      "dir": "/mnt/halo/reference/results/inkling2-small-tokenization-cpu16/sample/base-3"
     }
    ],
-   "head_rate": 5471842.557173528,
+   "head_rate": 6489610.045382614,
    "head_repeats": [
-    5471842.557173528,
-    5672284.137073911,
-    4869702.48385319
+    6489610.045382614,
+    6800237.550669541,
+    6318522.648569925
    ],
    "head_launches": [
     {
-     "tokens_per_second": 5471842.557173528,
+     "tokens_per_second": 6489610.045382614,
      "dir": "/mnt/halo/reference/results/inkling2-small-tokenization-cpu16/sample/head-1"
     },
     {
-     "tokens_per_second": 5672284.137073911,
+     "tokens_per_second": 6800237.550669541,
      "dir": "/mnt/halo/reference/results/inkling2-small-tokenization-cpu16/sample/head-2"
     },
     {
-     "tokens_per_second": 4869702.48385319,
+     "tokens_per_second": 6318522.648569925,
      "dir": "/mnt/halo/reference/results/inkling2-small-tokenization-cpu16/sample/head-3"
     }
    ],
-   "noise_margin": 0.15325026378192663,
+   "noise_margin": 0.08378568312237096,
    "within_noise": false,
-   "speedup": 1.4135487036713512,
+   "speedup": 1.6020847143665569,
    "checks": {
     "inputs": {
      "pass": true,
@@ -222,14 +222,14 @@
   }
  ],
  "verdict": {
-  "gain": 1.4135487036713512,
+  "gain": 1.6020847143665569,
   "points_measured": 1,
   "points_outside_noise": 1,
   "points_fit_on_head_only": [],
   "failed": [],
   "pass": true
  },
- "wall_seconds": 468.3,
- "launch_seconds": 447.3,
+ "wall_seconds": 439.8,
+ "launch_seconds": 417.7,
  "launches": 8
 }
