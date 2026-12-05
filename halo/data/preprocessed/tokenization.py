@@ -27,7 +27,12 @@ from halo.data.pipeline.coordinated_map import (
     resolve_map_num_proc,
 )
 from halo.data.pipeline.rejected_rows import report_rejected_rows
-from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_batch_processor, text_render_kwargs
+from halo.data.pipeline.text_rows import (
+    TEXT_BATCH_FEATURES,
+    build_chat_row_processor,
+    build_text_batch_processor,
+    text_render_kwargs,
+)
 from halo.data.pipeline.vlm_rows import build_vlm_history
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids, tokenize_response_template
@@ -112,15 +117,18 @@ def _drop_rejected_rows(
     config: PreprocessingConfig,
     split_name: str,
     *,
+    original_len: int,
+    prefiltered: bool,
     stage: str,
     cause: str,
     context: str,
 ) -> Dataset:
-    """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``."""
-    original_len = len(tokenized)
-    tokenized = coordinated_filter_rejected_rows(
-        tokenized, desc=f"filtering {split_name}", num_proc=resolve_map_num_proc(config.num_proc)
-    )
+    """Refuses a split that lost every row: a config error, and ``cause`` names the ones that apply to ``stage``.
+    ``prefiltered``: the map dropped its rejected rows itself, so no filter runs."""
+    if not prefiltered:
+        tokenized = coordinated_filter_rejected_rows(
+            tokenized, desc=f"filtering {split_name}", num_proc=resolve_map_num_proc(config.num_proc)
+        )
     filtered_len = len(tokenized)
 
     if original_len > 0 and filtered_len == 0:
@@ -240,11 +248,14 @@ def tokenize_dataset(
         # Every source column goes, as at runtime: a source `labels` column would otherwise be baked as targets.
         remove_columns=list(dataset.column_names),
         batched=config.mode == "text",
+        features=TEXT_BATCH_FEATURES if config.mode == "text" else None,
     )
     tokenized = _drop_rejected_rows(
         tokenized,
         config,
         split_name,
+        original_len=len(dataset),
+        prefiltered=config.mode == "text",
         stage="tokenization",
         cause=(
             "a wrong field name (check conversation_field / text_field) or an "
@@ -437,6 +448,8 @@ def tokenize_vlm_dataset(
         tokenized,
         config,
         split_name,
+        original_len=len(tokenized),
+        prefiltered=False,
         stage="VLM tokenization",
         cause=(
             "a wrong field name (check conversation_field), a processor that cannot render the "

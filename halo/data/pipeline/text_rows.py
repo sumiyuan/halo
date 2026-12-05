@@ -4,6 +4,7 @@ import functools
 from collections.abc import Callable
 from typing import Any
 
+from datasets import Features, Sequence, Value
 from transformers import PreTrainedTokenizer
 
 from halo.data.chat_render import (
@@ -21,6 +22,9 @@ from halo.data.conversation import (
 from halo.data.pipeline.rejected_rows import build_rejection_row
 from halo.model_loading.tokenizer_backend import encode_untruncated
 from halo.models.introspection.context_window import is_bounded_length
+
+# The raw-text map's columns, pinned: a worker whose first batch drops every row would otherwise infer ``null``.
+TEXT_BATCH_FEATURES = Features({"input_ids": Sequence(Value("int64")), "attention_mask": Sequence(Value("int64"))})
 
 _TEXT_RENDER_KNOBS = (
     "conversation_field",
@@ -161,30 +165,25 @@ def build_text_batch_processor(
     truncate: bool = True,
 ) -> Callable[[dict[str, list]], dict[str, list]]:
     """Batched map for raw-text (pretraining) documents, one tokenizer call per batch: a trailing EOS per document so
-    packing keeps boundaries, the typed rejection row for empty text. ``truncate=False`` when packing leaves the
-    overflow to the strategy (``bfd_split`` keeps it, ``bfd`` drops it)."""
+    packing keeps boundaries. It drops the rows it rejects (empty text, or no ids), so its map needs no rejection
+    filter and pins :data:`TEXT_BATCH_FEATURES`. ``truncate=False`` when packing leaves the overflow to the strategy
+    (``bfd_split`` keeps it, ``bfd`` drops it)."""
     eos_id = tokenizer.eos_token_id
     add_eos = append_eos and eos_id is not None
     # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
     cap = max_length - 1 if add_eos else max_length
-    rejection = build_rejection_row()
 
     def process_batch(batch: dict[str, list]) -> dict[str, list]:
-        rows = len(next(iter(batch.values())))
-        texts = batch.get(text_field, [None] * rows)
-        kept = [i for i, text in enumerate(texts) if isinstance(text, str) and text]
-        input_ids = [rejection["input_ids"]] * rows
-        attention_mask = [rejection["attention_mask"]] * rows
-        if not kept:
-            return {"input_ids": input_ids, "attention_mask": attention_mask}
-        encoded = encode_untruncated(tokenizer, [texts[i] for i in kept])
-        for i, ids in zip(kept, encoded, strict=True):
+        texts = batch.get(text_field) or []
+        kept = [text for text in texts if isinstance(text, str) and text]
+        input_ids = []
+        for ids in encode_untruncated(tokenizer, kept) if kept else []:
             if truncate and len(ids) > cap:
                 ids = ids[:cap]
             if add_eos:
                 ids = [*ids, eos_id]
-            input_ids[i] = ids
-            attention_mask[i] = [1] * len(ids)
-        return {"input_ids": input_ids, "attention_mask": attention_mask}
+            if ids:
+                input_ids.append(ids)
+        return {"input_ids": input_ids, "attention_mask": [[1] * len(ids) for ids in input_ids]}
 
     return process_batch

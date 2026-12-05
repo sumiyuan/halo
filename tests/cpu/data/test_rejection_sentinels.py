@@ -180,8 +180,8 @@ def test_map_and_filter_survives_all_rejected_writer_batch():
 
 
 def test_tokenize_dataset_text_mode_survives_all_rejected_writer_batch():
-    """The same writer-batch shape through the preprocessing text path, where build_text_batch_processor rejects empty
-    documents."""
+    """The same writer-batch shape through the preprocessing text path, where build_text_batch_processor drops empty
+    documents itself: the map's pinned features carry the first batch, which writes no row."""
     dataset = Dataset.from_dict({"text": [""] * _NUM_REJECTED + ["a few real words here"] * _NUM_VALID})
     config = PreprocessingConfig(model_name_or_path="fake/model", mode="text", max_length=16, num_proc=2)
 
@@ -192,20 +192,38 @@ def test_tokenize_dataset_text_mode_survives_all_rejected_writer_batch():
         assert row["input_ids"] and all(row["attention_mask"])
 
 
-def test_text_batch_rows_land_in_their_own_slots():
-    """One tokenizer call per batch still gives each row its own ids: a rejected row keeps its slot, a long document is
-    cut to leave room for its EOS, and an unpacked bake truncates while a packed one leaves the overflow."""
+def test_tokenize_dataset_text_mode_survives_a_worker_that_writes_no_row():
+    """The first worker's whole shard is empty documents, so it writes no row: without the map's pinned features its
+    shard has no column types to concatenate with the other's."""
+    dataset = Dataset.from_dict({"text": [""] * 64 + ["a few real words here"] * 64})
+    config = PreprocessingConfig(model_name_or_path="fake/model", mode="text", max_length=16, num_proc=2)
+
+    tokenized = tokenize_dataset(dataset, _WordTokenizer(), config)
+
+    assert tokenized["input_ids"] == [[2, 3, 4, 5, 6, _WordTokenizer.eos_token_id]] * 64
+    assert tokenized.features["input_ids"].feature.dtype == "int64"
+
+
+def test_text_batch_drops_rejected_rows_and_keeps_the_rest_in_order():
+    """One tokenizer call per batch still gives each document its own ids, in order: an empty, missing or id-less
+    document is dropped, a long one is cut to leave room for its EOS, and an unpacked bake truncates while a packed one
+    leaves the overflow."""
     tokenizer = _WordTokenizer()
     texts = ["a b", "", None, "w " * 10, "c"]
     eos = tokenizer.eos_token_id
 
     truncating = build_text_batch_processor(tokenizer, max_length=4, truncate=True)({"text": texts})
-    assert truncating["input_ids"] == [[2, 3, eos], [0], [0], [2, 3, 4, eos], [2, eos]]
-    assert truncating["attention_mask"] == [[1, 1, 1], [0], [0], [1, 1, 1, 1], [1, 1]]
+    assert truncating["input_ids"] == [[2, 3, eos], [2, 3, 4, eos], [2, eos]]
+    assert truncating["attention_mask"] == [[1, 1, 1], [1, 1, 1, 1], [1, 1]]
 
     packing = build_text_batch_processor(tokenizer, max_length=4, truncate=False)({"text": texts})
-    assert packing["input_ids"][3] == [*range(2, 12), eos]
-    assert build_text_batch_processor(tokenizer, max_length=4)({"text": ["", None]})["attention_mask"] == [[0], [0]]
+    assert packing["input_ids"][1] == [*range(2, 12), eos]
+    assert build_text_batch_processor(tokenizer, max_length=4)({"text": ["", None]}) == {
+        "input_ids": [],
+        "attention_mask": [],
+    }
+    no_eos = build_text_batch_processor(tokenizer, max_length=4, append_eos=False)({"text": ["   ", "a"]})
+    assert no_eos == {"input_ids": [[2]], "attention_mask": [[1]]}
 
 
 def test_tokenize_dataset_all_rejected_still_fails_loud():
