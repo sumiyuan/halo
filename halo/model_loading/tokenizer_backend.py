@@ -6,6 +6,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Literal, get_args
 
+from tokenizers.models import BPE
+
 if TYPE_CHECKING:
     from transformers import PreTrainedTokenizer
 
@@ -28,6 +30,8 @@ _PROBE_TEXTS = (
 _MAX_SPECIAL_TOKEN_PROBES = 8
 # Shorter than every probe, so the comparison truncates; production paths encode with truncation=True.
 _TRUNCATION_PROBE_LENGTH = 4
+# Words a BPE model memoizes; its default, 10,000, is far fewer than one map worker's shard of documents reuses.
+BPE_WORD_CACHE_CAPACITY = 1_000_000
 
 
 def _rebuild_proxy(tokenizer: Any) -> GigatokenTokenizerProxy:
@@ -150,6 +154,9 @@ def encode_untruncated(tokenizer: PreTrainedTokenizer, texts: list[str]) -> list
     rust.no_truncation()
     rust.no_padding()
     rust.encode_special_tokens = tokenizer.split_special_tokens
+    if isinstance(rust.model, BPE):
+        # A resize keeps the words already cached, so setting it on every call costs nothing.
+        rust.model._resize_cache(BPE_WORD_CACHE_CAPACITY)
     return [encoding.ids for encoding in rust.encode_batch_fast(texts, add_special_tokens=False)]
 
 
